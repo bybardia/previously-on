@@ -112,3 +112,55 @@ matched the fresh snapshot, including `g1` (five days).
 `python -B -m unittest discover -s tests -v`: 23/23 passed on Windows
 (Python 3.12.10, 20.252s) and Ubuntu WSL (`python3` 3.14.4, 18.153s).
 `python -B scripts/check.py ../pocket-list` printed `Story OK`. No failures.
+
+## 2026-12-19 · Phase 4: play
+
+Model: GPT-6.3 Astra
+
+Committed Phase 3 locally as 712154e. Built `scripts/play.py` and
+`scripts/player.html`. The player checks the story before creating or opening
+the standalone episode. The HTML embeds the original Archivo variable font
+from Google Fonts (width 62–125, weight 100–900), its OFL, the escaped lines
+and source labels from the cited facts. Added controls, reduced-motion fades,
+README instructions and `tests/test_play.py`.
+
+Checks and observations:
+
+- The four new player tests passed on Windows (Python 3.12.10) and Ubuntu
+  WSL (Python 3.14.4). A rejected draft neither opened nor replaced an old
+  episode. The first integration test pointed Git at a directory inside
+  `.git` instead of a worktree; fixed the fixture by initializing a temporary repo.
+- `python -B scripts/play.py ../pocket-list` exited 0 and launched the same
+  HTML tested in Edge. Played all eight cards in headed Edge offline. The
+  end card appeared at 19.100s. Observed all seven cliffhanger words, no
+  external requests, no browser errors and no overflow across 2,778 samples.
+- Verified pause/resume, R, Escape, Replay, and reduced-motion fades. Intercepted
+  the clipboard call to check the copied action without changing the system
+  clipboard. Script tags stayed literal. A 512-character word and mixed
+  Japanese, Cyrillic, Latin and Arabic text fit in the browser.
+- The desktop pane locked its viewport and a full-size frame capture timed
+  out. Used a separate headed Edge window at 1920×1080 and 1280×720.
+  The first captures showed touching letters. Adjusted letter and word
+  spacing, increased source size, then recaptured and inspected all 16 PNGs.
+  Saved them with `episode.html` in `pocket-list/.git/previously-on`.
+
+No macOS or other browser checks. Phase 4 remains uncommitted.
+
+### Phase 4 review · 2026-12-19
+
+Model: GPT-6.3 Astra
+
+The user reported 27/27 passing outside Droid on Linux with Python 3.10.12
+before these changes. Replaced the history fade with a full-opacity 1.3× to
+1× landing over 120 ms. Fixed gap rows and measured their individual tracking.
+Added sentence breaks, branch and empty-state labels, and more outline clearance.
+
+- Windows Python 3.12.10: 28/28 passed in 21.433s. Ubuntu WSL Python 3.14.4:
+  28/28 passed in 15.695s. Added an empty-repo source label test.
+- Headed Edge 159, offline, 1920×1080 and 1280×720: inspected all eight cards
+  at both sizes. Checked all 15 impacts at six times per size, no overlaps.
+  Both gap lines stayed fixed over 320 samples per size; at 3190 ms margins
+  were 50 and 33 pixels respectively. No browser errors or external requests.
+- A 512-character landing initially reached into the footer. Corrected for
+  vertical centering, reran the five player tests on each OS and repeated the
+  browser checks. Footer clearance was then 87 and 65 pixels. No macOS check.

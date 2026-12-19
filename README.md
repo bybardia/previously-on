@@ -42,5 +42,28 @@ If rejected, revise it once, then repeat the command with `--retry`. A second
 rejection replaces the draft with a checked template. Review each line against
 its evidence: the checker validates citations, not the truth of a paraphrase.
 
+## Play the episode
+
+After writing the story, run:
+
+```sh
+python scripts/play.py ../pocket-list
+```
+
+Omit the path to use the current repo. The player checks the current story
+against its facts before writing or opening anything. It will not fall back
+to an older episode if the check fails. On success, it opens `episode.html`
+beside the story in the Git directory. Use `--no-open` to build only.
+The file contains the text, cited source labels, player and font. It works
+offline. Treat the HTML as private repository data.
+
+**Space** pauses or resumes, **R** replays, and **Escape** skips to the next
+step. The final card stays open. Copy next step copies the action without
+the `Next:` label. The player respects the system reduced-motion preference.
+
+The embedded [Archivo variable font](https://github.com/google/fonts/tree/main/ofl/archivo)
+is distributed under the [SIL Open Font License](assets/archivo/OFL.txt).
+System fonts supply missing characters.
+
 Run all tests from this project with `python -B -m unittest discover -s tests -v`.
 The temporary test repositories contain synthetic history. No Git identity is required.

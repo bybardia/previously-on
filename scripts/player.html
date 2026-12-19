@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Previously On</title>
+<style>
+@font-face {
+  font-family: Archivo;
+  src: url(data:font/ttf;base64,{{FONT}}) format("truetype");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+}
+:root { --navy: #0B1A2B; --ice: #CFE0EA; --yellow: #F2D21B; --edge: 4.6vw; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--navy); font-family: Archivo, system-ui, sans-serif; }
+section {
+  position: fixed; inset: 0; visibility: hidden;
+  color: var(--ice); background: var(--navy);
+}
+.happened:nth-child(even), .gap:nth-child(even) { color: var(--navy); background: var(--ice); }
+.cliffhanger { color: var(--navy); background: var(--yellow); }
+.stage {
+  position: absolute; inset: 8% var(--edge) 14%;
+  display: grid; grid-template-columns: 100%; align-content: center;
+}
+.block { min-width: 0; }
+h1 {
+  font-size: 1rem; margin: 0; line-height: .99; letter-spacing: -.018em;
+  font-weight: 900; font-variation-settings: "wdth" 65;
+  text-wrap: balance; overflow-wrap: anywhere; white-space-collapse: preserve-breaks;
+}
+.word { display: inline-block; vertical-align: top; white-space: nowrap; }
+.happened h1, .unfinished h1, .cliffhanger h1 { word-spacing: .045em; }
+.happened h1 { line-height: 1.06; padding-bottom: .32em; }
+.happened h1.wrap { width: 76%; }
+.happened .word { transform-origin: top left; }
+.happened h1:dir(rtl) .word { transform-origin: top right; }
+.wrap .word { max-width: 100%; white-space: normal; }
+.lead { font-size: clamp(20px, 2.4vw, 54px); font-weight: 500; margin-bottom: 2vh; }
+.title h1 {
+  font-weight: 850; letter-spacing: -.039em; line-height: 1;
+  font-variation-settings: "wdth" 125;
+}
+.gap h1 {
+  font-weight: 255; line-height: 1.38; text-align: center;
+  font-variation-settings: "wdth" 103; letter-spacing: .22em;
+}
+.gap .stage { inset-inline: 0; }
+.gap .row {
+  width: max-content; margin-inline: auto; white-space: nowrap;
+  letter-spacing: var(--tracking);
+}
+.gap .row .word:last-child { margin-inline-end: calc(-1 * var(--tracking)); }
+.unfinished h1 {
+  font-weight: 800; font-variation-settings: "wdth" 89; letter-spacing: -.026em;
+  line-height: 1.1;
+}
+.unfinished .word:last-child {
+  display: block; -webkit-text-fill-color: transparent; -webkit-text-stroke: .013em currentColor;
+}
+.cliffhanger h1 { text-align: center; font-variation-settings: "wdth" 84; }
+.solo {
+  position: absolute; inset: 0; display: grid; place-content: center;
+  grid-template-columns: 100%; text-align: center; font-weight: 900;
+  line-height: 1.08; letter-spacing: -.026em; overflow-wrap: anywhere;
+}
+.next .block { width: min(80vw, 115vh); margin: auto; }
+.next h1 {
+  font-weight: 550; line-height: 1.08; letter-spacing: -.035em;
+  font-variation-settings: "wdth" 105;
+}
+.actions { display: flex; gap: 1rem; margin-top: 6vh; }
+button {
+  font: 600 clamp(16px, 1.25vw, 30px) Archivo, system-ui, sans-serif;
+  cursor: pointer; border: 2px solid var(--ice); background: var(--navy);
+  color: var(--ice); padding: .8em 1.45em; min-height: 44px;
+}
+#copy { background: var(--ice); color: var(--navy); min-width: 10em; }
+button:is(:hover, :focus-visible) { outline: 2px solid var(--ice); outline-offset: 4px; }
+footer {
+  position: absolute; bottom: 4.8vh; left: var(--edge); right: var(--edge);
+  display: flex; justify-content: space-between; align-items: end; gap: 1em;
+  font: 500 clamp(15px, 1.3vw, 28px)/1.3 ui-monospace, Consolas, monospace;
+}
+.source { white-space: nowrap; overflow: auto; }
+.folio { white-space: nowrap; letter-spacing: .07em; }
+@media (max-width: 500px) {
+  button { padding: .7em .85em; }
+  .next .block { width: 100%; }
+}
+</style>
+<body>
+<main>
+{{CARDS}}
+</main>
+<template id="archivo-license">{{OFL}}</template>
+<script>
+"use strict";
+const motion = matchMedia("(prefers-reduced-motion: reduce)");
+const lengths = {title: 2500, happened: 2200, gap: 3200, unfinished: 2500, cliffhanger: 4000};
+const number = n => String(n).padStart(2, "0");
+let duration = 0;
+const sections = document.querySelectorAll("section");
+const sentences = new Intl.Segmenter("en", {granularity: "sentence"});
+const cards = Array.from(sections, (el, index) => {
+  const kind = el.className;
+  const start = duration;
+  duration += lengths[kind] || 0;
+  el.querySelector(".folio").textContent = `${number(index + 1)} / ${number(sections.length)}`;
+  const stage = el.querySelector(".stage");
+  const heading = el.querySelector("h1");
+  const text = heading.textContent;
+  const words = [], solos = [];
+  const lines = Array.from(sentences.segment(text), part => part.segment.trim());
+  heading.replaceChildren();
+  for (const line of lines) {
+    if (heading.hasChildNodes()) heading.append("\n");
+    if (kind === "next") {
+      heading.append(line);
+      continue;
+    }
+    for (const [i, token] of line.split(/\s+/).entries()) {
+      const span = document.createElement("span");
+      span.className = "word";
+      span.textContent = token;
+      if (i) heading.append(" ");
+      heading.append(span);
+      words.push(span);
+      if (kind === "cliffhanger") {
+        const solo = document.createElement("div");
+        solo.className = "solo";
+        solo.setAttribute("aria-hidden", "true");
+        solo.dir = "auto";
+        solo.textContent = token;
+        stage.append(solo);
+        solos.push(solo);
+      }
+    }
+  }
+  return {kind, el, stage, heading, words, solos, start, text, content: [...heading.childNodes]};
+});
+
+// Measure the actual glyphs, including system fallback faces, after the font loads.
+function fit(node, box, width, height, ceiling, fits = () => true) {
+  let low = 0, high = Math.ceil(ceiling) + 1;
+  while (high - low > 1) {
+    const size = (low + high) >> 1;
+    node.style.fontSize = size + "px";
+    if (box.scrollWidth <= width && box.scrollHeight <= height && fits()) low = size;
+    else high = size;
+  }
+  node.style.fontSize = Math.max(1, low) + "px";
+  return low;
+}
+
+function gapRows(heading, words) {
+  const lines = new Map();
+  for (const word of words) {
+    if (!lines.has(word.offsetTop)) lines.set(word.offsetTop, []);
+    lines.get(word.offsetTop).push(word);
+  }
+  heading.replaceChildren();
+  return Array.from(lines.values(), line => {
+    const row = document.createElement("div");
+    row.className = "row";
+    line.forEach((word, i) => {
+      if (i) row.append(" ");
+      row.append(word);
+    });
+    heading.append(row);
+    // Measure spacing opportunities in the rendered font, not UTF-16 code units.
+    row.style.setProperty("--tracking", "0px");
+    const tight = row.getBoundingClientRect().width;
+    row.style.setProperty("--tracking", "10px");
+    const growth = row.getBoundingClientRect().width - tight;
+    const tracking = growth > 0 ? Math.max(0, (innerWidth * .95 - tight) * 10 / growth) : 0;
+    row.style.setProperty("--tracking", "0px");
+    return {row, tracking};
+  });
+}
+
+function layout() {
+  for (const card of cards) {
+    const {kind, stage, heading, words, solos, content} = card;
+    heading.removeAttribute("style");
+    heading.classList.remove("wrap");
+    heading.replaceChildren(...content);
+    for (const word of words) word.style.transform = "";
+    const block = heading.parentElement;
+    const width = block.clientWidth, height = stage.clientHeight;
+    const limits = {gap: innerWidth * .043, next: Math.max(32, innerWidth * .047)};
+    const fits = () => kind !== "happened" || words.every(word => {
+      const rect = word.getBoundingClientRect();
+      const room = heading.matches(":dir(rtl)") ? rect.left : innerWidth - rect.right;
+      return room >= rect.width * .3 + innerWidth * .015;
+    });
+    const measure = () => {
+      const wrappedImpact = kind === "happened" && heading.classList.contains("wrap");
+      // Centering leaves only half the unused height below a multiline word.
+      return fit(heading, block, width, wrappedImpact ? height / 1.6 : height, limits[kind] || height, fits);
+    };
+    if (measure() < Math.min(36, innerWidth * .04)) {
+      heading.classList.add("wrap");
+      measure();
+    }
+    // Keep the final line breaks when the animated type narrows.
+    if (kind === "title") {
+      const starts = words.filter((w, i) => i && w.previousSibling.textContent === " " &&
+        w.offsetTop !== words[i - 1].offsetTop);
+      for (const word of starts) word.before(document.createElement("br"));
+    }
+    if (kind === "gap") card.rows = heading.classList.contains("wrap") ? [] : gapRows(heading, words);
+    for (const solo of solos) {
+      solo.style.whiteSpace = "nowrap";
+      if (fit(solo, solo, stage.clientWidth, height, height) < 32) {
+        solo.style.whiteSpace = "normal";
+        fit(solo, solo, stage.clientWidth, height, height);
+      }
+    }
+  }
+  draw(position);
+}
+
+const clamp = n => Math.min(1, Math.max(0, n));
+const ease = n => 1 - (1 - clamp(n)) ** 3;
+function animate(card, time) {
+  const {kind, heading, words, solos} = card;
+  const still = motion.matches;
+  if (kind === "title") {
+    const p = still ? 1 : ease(time / 2200);
+    heading.style.fontVariationSettings = `"wdth" ${62 + 63 * p}`;
+  } else if (kind === "gap") {
+    const p = still ? 1 : clamp(time / lengths.gap);
+    for (const {row, tracking} of card.rows) row.style.setProperty("--tracking", tracking * p + "px");
+  } else if (kind === "cliffhanger") {
+    const i = still ? solos.length : Math.floor(time / 350);
+    solos.forEach((solo, n) => solo.style.visibility = n === i ? "inherit" : "hidden");
+    heading.style.visibility = i >= solos.length ? "inherit" : "hidden";
+  } else if (kind === "happened" || kind === "unfinished") {
+    const step = (lengths[kind] * .57) / words.length;
+    words.forEach((word, n) => {
+      const elapsed = time - n * step;
+      if (kind === "happened") {
+        const p = still ? 1 : clamp(elapsed / 120);
+        word.style.opacity = still || elapsed >= 0 ? 1 : 0;
+        word.style.transform = p === 1 || elapsed < 0 ? "" : `scale(${1.3 - .3 * p})`;
+        return;
+      }
+      const p = still ? 1 : ease(elapsed / 245);
+      word.style.opacity = p;
+      word.style.transform = p === 1 ? "" : `translateY(${(p - 1) * .12}em) scale(${.75 + .25 * p})`;
+    });
+  }
+}
+
+let position = 0, origin = 0, frame = 0;
+const last = cards.length - 1;
+function draw(ms) {
+  const index = cards.findIndex((card, i) => i === last || ms < cards[i + 1].start);
+  const time = ms - cards[index].start;
+  const fade = motion.matches && index > 0 && time < 300;
+  cards.forEach((card, i) => {
+    const current = i === index;
+    const visible = current || (fade && i === index - 1);
+    card.el.style.visibility = visible ? "visible" : "hidden";
+    card.el.style.opacity = current && fade ? time / 300 : 1;
+    card.el.setAttribute("aria-hidden", !current);
+    if (visible) animate(card, current ? time : lengths[card.kind]);
+  });
+}
+
+function tick(now) {
+  position = Math.max(0, now - origin);
+  draw(position);
+  frame = position < duration + 300 ? requestAnimationFrame(tick) : 0;
+}
+function play(from) {
+  cancelAnimationFrame(frame);
+  origin = performance.now() - from;
+  tick(performance.now());
+}
+function skip() {
+  cancelAnimationFrame(frame);
+  frame = 0;
+  position = duration + 300;
+  draw(position);
+}
+function toggle() {
+  if (position >= duration) return;
+  if (!frame) return play(position);
+  cancelAnimationFrame(frame);
+  frame = 0;
+}
+const copy = document.querySelector("#copy");
+function replay() {
+  copy.textContent = "Copy next step";
+  document.activeElement.blur();
+  play(0);
+}
+document.querySelector("#replay").addEventListener("click", replay);
+copy.addEventListener("click", async () => {
+  try {
+    await navigator.clipboard.writeText(cards[last].text);
+    copy.textContent = "Copied";
+  } catch {
+    const selection = getSelection();
+    selection.selectAllChildren(cards[last].heading);
+    copy.textContent = document.execCommand("copy") ? "Copied" : "Use Ctrl/Cmd+C";
+  }
+});
+document.addEventListener("keydown", event => {
+  if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (event.code === "Space" && position < duration) toggle();
+  else if (event.key.toLowerCase() === "r") replay();
+  else if (event.key === "Escape") skip();
+  else return;
+  event.preventDefault();
+});
+document.fonts.ready.then(() => {
+  layout();
+  window.addEventListener("resize", layout);
+  motion.addEventListener("change", () => draw(position));
+  play(0);
+});
+</script>
+</body>
+</html>
