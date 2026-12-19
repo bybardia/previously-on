@@ -34,6 +34,7 @@ KEY_SUFFIXES = {
     ".asc", ".kdbx", ".der", ".crt", ".cer", ".pub",
 }
 DIFF_OPTIONS = ("--name-only", "-z", "--no-renames", "--no-ext-diff", "--no-textconv")
+WORK_TYPES = {"uncommitted", "untracked", "todo", "fixme"}
 
 
 def mask(value: str) -> str:
@@ -93,6 +94,21 @@ def comments(path: Path):
                     yield kind, number, mask(body.lstrip(" :\t-").strip())[:200] or kind.upper()
     except OSError:
         return
+
+
+def write_json(output: Path, data: dict) -> Path:
+    temp = tempfile.NamedTemporaryFile(
+        dir=output.parent, mode="w", encoding="utf-8", errors="replace", newline="\n", delete=False,
+    )
+    temporary = Path(temp.name)
+    try:
+        with temp:
+            json.dump(data, temp, indent=2, ensure_ascii=False)
+            temp.write("\n")
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
+    return output
 
 
 class Repository:
@@ -170,32 +186,33 @@ class Repository:
             unit = "day" if age == 1 else "days"
             facts.append({"id": "g1", "type": "gap", "text": f"{age} {unit} since the last commit",
                           "source": facts[0]["source"]})
+        repo = mask(self.root.name) or self.root.anchor
+        # Cite the snapshot itself for metadata and absences, even on an unborn branch.
+        facts.append({"id": "r1", "type": "repo", "text": repo,
+                      "source": {"file": "facts.json", "line": 2}})
+        if age is None:
+            facts.append({"id": "h1", "type": "no_history", "text": "No commits yet",
+                          "source": {"file": "facts.json", "line": 4}})
+        if not any(f["type"] in WORK_TYPES for f in facts):
+            facts.append({"id": "w1", "type": "no_work",
+                          "text": "No changed files or task notes collected",
+                          "source": {"file": "facts.json", "line": 5}})
         return {
-            "repo": mask(self.root.name),
+            "repo": repo,
             "branch": mask(branch.removesuffix("\n")) or "HEAD",
             "days_since_last_commit": age,
             "facts": facts,
         }
 
-    def write(self) -> Path:
-        data = self.collect()
+    def output_dir(self) -> Path:
         directory = self.git_dir / "previously-on"
         directory.mkdir(exist_ok=True)
         if is_link(directory.lstat()):
-            raise ValueError("Refusing to write through a linked output folder.")
-        output = directory / "facts.json"
-        temp = tempfile.NamedTemporaryFile(
-            dir=directory, mode="w", encoding="utf-8", errors="replace", newline="\n", delete=False,
-        )
-        temporary = Path(temp.name)
-        try:
-            with temp:
-                json.dump(data, temp, indent=2, ensure_ascii=False)
-                temp.write("\n")
-            temporary.replace(output)
-        finally:
-            temporary.unlink(missing_ok=True)
-        return output
+            raise ValueError("Refusing to use a linked output folder.")
+        return directory
+
+    def write(self) -> Path:
+        return write_json(self.output_dir() / "facts.json", self.collect())
 
 
 def main() -> None:

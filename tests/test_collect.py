@@ -8,11 +8,18 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
+from scripts.check import check, template
 from scripts.collect import Repository, mask
 
 
 PROJECT = Path(__file__).resolve().parents[1]
 SCRIPT = PROJECT / "scripts" / "collect.py"
+REPO = {"id": "r1", "type": "repo", "text": "tiny tasks",
+        "source": {"file": "facts.json", "line": 2}}
+NO_HISTORY = {"id": "h1", "type": "no_history", "text": "No commits yet",
+              "source": {"file": "facts.json", "line": 4}}
+NO_WORK = {"id": "w1", "type": "no_work", "text": "No changed files or task notes collected",
+           "source": {"file": "facts.json", "line": 5}}
 
 
 class CollectTests(unittest.TestCase):
@@ -75,7 +82,7 @@ class CollectTests(unittest.TestCase):
     def test_empty_repo(self):
         self.assertEqual(self.collect(), {
             "repo": "tiny tasks", "branch": "main", "days_since_last_commit": None,
-            "facts": [],
+            "facts": [REPO, NO_HISTORY, NO_WORK],
         })
 
     def test_no_commits_with_staged_and_untracked_files(self):
@@ -84,7 +91,8 @@ class CollectTests(unittest.TestCase):
         self.write("notes.txt", "FIXME: explain usage\n")
         data = self.collect()
         self.assertIsNone(data["days_since_last_commit"])
-        self.assertEqual([(f["type"], f["text"]) for f in data["facts"]], [
+        self.assertEqual(data["facts"][-2:], [REPO, NO_HISTORY])
+        self.assertEqual([(f["type"], f["text"]) for f in data["facts"][:-2]], [
             ("uncommitted", "tasks.py"), ("untracked", "notes.txt"),
             ("todo", "Add storage"), ("fixme", "explain usage"),
         ])
@@ -102,7 +110,7 @@ class CollectTests(unittest.TestCase):
         }, {
             "id": "g1", "type": "gap", "text": "5 days since the last commit",
             "source": {"commit": self.git("rev-parse", "HEAD")},
-        }])
+        }, REPO, NO_WORK])
         self.assertEqual(self.git("status", "--porcelain"), "")
 
     def test_spaces_and_unicode_in_file_names(self):
@@ -111,7 +119,7 @@ class CollectTests(unittest.TestCase):
         self.write("café notes/mañana.py", "pass\n# TODO: 修正する\n")
         self.write("new files/東京 plan.js", "run(); // FIXME: Décrire\n")
         facts = self.collect()["facts"]
-        self.assertEqual([f["text"] for f in facts[1:-1]], [
+        self.assertEqual([f["text"] for f in facts[1:-2]], [
             "café notes/mañana.py", "new files/東京 plan.js", "修正する", "Décrire",
         ])
         self.assertEqual(facts[3]["source"], {"file": "café notes/mañana.py", "line": 2})
@@ -174,7 +182,7 @@ class CollectTests(unittest.TestCase):
         with patch.object(Path, "open", guarded_path_open), patch("io.open", guarded_open):
             facts = self.collect()["facts"]
         self.assertIn(self.repo / "safe.py", opened)
-        self.assertEqual([f["text"] for f in facts if f["type"] != "gap"],
+        self.assertEqual([f["text"] for f in facts if f["type"] not in {"gap", "repo"}],
                          ["Add tasks", "safe.py", "visible"])
 
     def test_ignored_files_binary_data_and_non_comment_text(self):
@@ -185,14 +193,15 @@ class CollectTests(unittest.TestCase):
         self.write("safe.py", 'todo = []\nprint("# TODO: sample string")\n'
                    'print("TODO: not a comment")  # FIXME: real comment\n')
         facts = self.collect()["facts"]
-        self.assertEqual([f["text"] for f in facts], [
+        self.assertEqual([f["text"] for f in facts[:-2]], [
             ".gitignore", "image.bin", "safe.py", "real comment",
         ])
 
     def test_nested_paths_and_task_names_survive_redaction(self):
         name = "documentation/architecture/decisions/overview.md"
         self.write(name, "<!-- TODO: Document task-handlers -->\n")
-        file, comment = self.collect()["facts"]
+        file, comment, repo, history = self.collect()["facts"]
+        self.assertEqual((repo, history), (REPO, NO_HISTORY))
         self.assertEqual(file["text"], name)
         self.assertEqual(comment["source"], {"file": name, "line": 1})
         self.assertEqual(comment["text"], "Document task-handlers")
@@ -240,7 +249,7 @@ class CollectTests(unittest.TestCase):
                            cwd=self.repo / "src", capture_output=True)
             self.assertEqual(snapshot(), before)
             facts = json.loads(self.output.read_text(encoding="utf-8"))["facts"]
-            self.assertEqual([f["text"] for f in facts[1:-1]],
+            self.assertEqual([f["text"] for f in facts[1:-2]],
                              ["src/one.py", "two.py", "note.txt", "unstaged"])
 
     def test_detached_head_and_configured_filter(self):
@@ -262,6 +271,54 @@ class CollectTests(unittest.TestCase):
         self.assertFalse((self.repo / "filter-ran").exists())
         self.assertEqual(data["branch"], "HEAD")
         self.assertIn("tasks.txt", [f["text"] for f in data["facts"]])
+
+    def test_template_on_empty_unborn_clean_and_dirty_snapshots(self):
+        def verify():
+            data = self.collect()
+            story = template(data)
+            check(story, data)
+            ids = {fact["id"] for fact in data["facts"]}
+            for lines in story.values():
+                for line in lines:
+                    self.assertTrue(line["fact_ids"])
+                    self.assertTrue(set(line["fact_ids"]) <= ids)
+                    self.assertLessEqual(len(line["text"].split()), 9)
+            return story
+
+        self.assertEqual(verify()["happened"][0]["fact_ids"], ["h1"])
+        self.write("tasks.py", "pass\n")
+        self.assertIn("Untracked: tasks.py", verify()["unfinished"][0]["text"])
+        self.commit()
+        clean = verify()
+        self.assertEqual(clean["happened"][1]["fact_ids"], ["g1"])
+        self.assertEqual(clean["unfinished"][0]["fact_ids"], ["w1"])
+        self.write("tasks.py", "# FIXME: Review ordering\n")
+        self.assertIn("tasks.py:1", verify()["next"][0]["text"])
+
+    def test_invalid_json_then_failed_retry_uses_checked_template(self):
+        data = self.collect()
+        path = self.output.with_name("story.json")
+        command = [sys.executable, "-B", str(PROJECT / "scripts" / "check.py")]
+
+        def run(*args):
+            return subprocess.run([*command, *args], cwd=self.repo, capture_output=True, text=True)
+
+        path.write_text("{", encoding="utf-8")
+        first = run()
+        self.assertEqual(first.returncode, 1)
+        self.assertIn("line 1 column 2", first.stderr)
+        self.assertEqual(path.read_text(encoding="utf-8"), "{")
+        path.write_text("{}", encoding="utf-8")
+        second = run("--retry")
+        self.assertEqual(second.returncode, 0, second.stderr)
+        self.assertIn("Wrote checked template", second.stdout)
+        checked = path.read_bytes()
+        check(json.loads(checked), data)
+        for args in ((), ("--retry",)):
+            valid = run(*args)
+            self.assertEqual(valid.returncode, 0, valid.stderr)
+            self.assertIn("Story OK", valid.stdout)
+            self.assertEqual(path.read_bytes(), checked)
 
 
 if __name__ == "__main__":

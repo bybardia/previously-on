@@ -70,3 +70,45 @@ Reran `python -B -m unittest discover -s tests -v` (`python3` on Ubuntu):
 
 Both runs checked the author and committer stored in the fixture. No failures
 on rerun. macOS was not tested.
+
+## 2026-12-19 · Phase 3: write and check
+
+Model: GPT-6.3 Astra
+
+Committed Phase 2 locally as 41179c6. Added the five-card story format and
+writing instructions in `STORY.md`, the checker and checked retry template in
+`scripts/check.py`, and tests. The collector now supplies a repo citation and
+conditional no-history and no-work citations so even an empty snapshot can
+support every line. Older snapshots need to be collected again.
+
+`python -B -m unittest discover -s tests -v` (`python3` on Ubuntu):
+
+- Windows, Python 3.12.10: 22/22 passed in 22.771s.
+- Ubuntu (WSL), Python 3.14.4: 22/22 passed in 16.736s.
+
+Checked valid stories, missing and unknown IDs, nine versus ten words, card
+counts, invalid JSON, and valid and failed retries. Verified template output
+on empty, uncommitted, clean and dirty repositories. No unexpected failures.
+macOS was not tested.
+
+Wrote the demo story by hand next to the refreshed facts. The checker printed
+`Story OK` on the first draft. Reviewed all eight lines against their cited
+facts; the longest had eight words. The checker does not establish whether
+prose follows from a source. Demo status still listed only `storage.py` and
+`todo.py` as modified.
+
+### Phase 3 review · 2026-12-19
+
+Model: GPT-6.3 Astra
+
+External check (outside Droid): the user reported 22/22 passing on Linux
+with Python 3.10.12 before these revisions.
+
+Generalized the narrator's voice and put gaps of three days or more last in
+`happened`, including in the checker and template. Generated the new sibling
+`pocket-list` without changing `previously-on-demo`. All eight requested lines
+matched the fresh snapshot, including `g1` (five days).
+
+`python -B -m unittest discover -s tests -v`: 23/23 passed on Windows
+(Python 3.12.10, 20.252s) and Ubuntu WSL (`python3` 3.14.4, 18.153s).
+`python -B scripts/check.py ../pocket-list` printed `Story OK`. No failures.
