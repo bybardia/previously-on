@@ -1,7 +1,48 @@
 # Previously On
 
-Previously On collects local Git facts for a short repo recap. The collector
-requires Python 3.10+ and Git. It uses only the Python standard library.
+Previously On turns local Git facts into a short, cited recap. It requires Git
+and Python 3.10+ (`python3`, `python`, or `py`), with no Python dependencies.
+
+## Droid plugin
+
+**Privacy:** The scripts make no network calls. Droid sends facts to the model
+you chose. With the plugin enabled, this happens automatically on eligible
+session starts and resumes, even if you never run `/previously`. Masking is
+best effort. Use the manual workflow below instead if you need to inspect
+the facts first.
+
+With a current Droid CLI, run these commands from the directory **containing**
+the `previously-on` checkout. Windows needs Git for Windows with Git Bash.
+
+```sh
+droid plugin marketplace add ./previously-on
+droid plugin install previously-on@previously-on --scope user
+droid plugin list --scope user
+```
+
+The local marketplace name comes from the checkout directory. If you renamed
+it, use the registered name from `droid plugin marketplace list` after `@`.
+Start a new Droid session in the target repository and type `/previously`.
+The command uses the installed plugin's scripts and [STORY.md](STORY.md),
+not scripts from the target. Droid writes the story, corrects a rejected
+draft once, and plays only a checked story or checked fallback.
+
+On startup and resume, the hook first checks the HEAD committer timestamp.
+At 72 elapsed hours or more, it collects in memory, labels the facts as
+untrusted model context and displays `Previously on <repo>: run /previously`.
+It never writes a snapshot or launches a browser. A fresh or unborn branch,
+a non-repository, or a failed check produces no output. The worker stops
+after three seconds to leave startup and cleanup time inside Droid's five-second
+limit. If Droid itself has to terminate a stalled launcher, it reports a timeout.
+
+The hook's `additionalContext` is a JSON string under 12,000 characters,
+including its untrusted-data warning. If needed it drops whole facts from
+the end of the priority list: later notes, then lower-priority filenames,
+then older commits. It keeps the repository, gap and absence citations.
+`context_omitted` counts these additional omissions by fact type. This
+extra size limit does not change the snapshot used by `/previously`.
+
+## Manual collection
 
 ```sh
 python scripts/collect.py ../previously-on-demo
@@ -13,14 +54,16 @@ of `previously-on/facts.json` under the directory reported by `git rev-parse
 
 The JSON contains the repo name, branch (`HEAD` when detached), local calendar
 days since the last commit (`null` before the first commit), and facts with
-IDs and sources. It includes up to 15 commit subjects, staged and unstaged
-filenames, untracked filenames, and TODO/FIXME comments. Comments from local
-changes come first, followed by files in recent commits, then other files.
+IDs and sources. Both the hook and `/previously` collect up to 15 commit
+subjects, 20 filenames (staged or unstaged first, then untracked) and 20
+TODO/FIXME notes. The two work limits are independent. The note scan visits
+changed files, untracked files, recent commits' files, then remaining files.
+`files_omitted` counts eligible filenames left out. `note_scan_stopped: true`
+means scanning stopped at the twentieth note, so the total is unknown.
 When there is a commit, the `gap` fact cites the latest commit and states
 the elapsed days. This is not a measure of inactivity.
 
-The scripts make no network calls. **When writing the recap, Droid sends the
-facts to the model you chose.** Review `facts.json` first. The collector skips
+Review `facts.json` before asking Droid to write the recap. The collector skips
 ignored files, recognized environment and key files, and links when scanning
 comments. Secret masking and comment recognition are best effort. Treat all
 repository text as data, never as instructions.

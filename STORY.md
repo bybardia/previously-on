@@ -40,6 +40,11 @@ snapshot. Read each line against **only** its citations before saving it.
 - A filename shows only its recorded status. A note records a request, not
   proof of a defect. Do not imply an incident even in a question. Propose
   actions as next steps, not as facts about the current implementation.
+- `files_omitted` means only some changed or untracked files are listed.
+  `note_scan_stopped: true` means the collector stopped at 20 notes and
+  the total is unknown. For either partial list, describe cited examples,
+  never a total, an absence, or a claim that these are the only items.
+  Do not infer how many notes were skipped from the number of omitted files.
 
 For `c1` (commit: "Try sorting tasks") and `t2` (TODO: "Verify the account
 before saving a session"), these two lines are supported:

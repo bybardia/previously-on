@@ -9,7 +9,7 @@ import unittest
 from unittest.mock import patch
 
 from scripts.check import check, template
-from scripts.collect import Repository, mask
+from scripts.collect import Repository, comments, mask
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -137,6 +137,7 @@ class CollectTests(unittest.TestCase):
         for secret in (
             "password=hunter2", "API_KEY: abc123", "Authorization: Bearer <token>",
             "Authorization: Bearer test.value.123", "Bearer xY5F7c8A1tKr3Qv9",
+            "Authorization: Basic YWJjOmRlZg==", "Authorization: Token abc123",
             "sk-test-12345678", "ghp_1234567890", "github_pat_demo123",
             "AKIAEXAMPLE000000000", "glpat-example123", "xoxb-demo1234",
             "Tj8vQm26E9az7LgR53C4tUB0xwAHWk9u", "f7c891a22b6ab0944f15dd30bc341548",
@@ -159,7 +160,8 @@ class CollectTests(unittest.TestCase):
         self.commit()
         protected = {
             self.write(name, "# TODO: never read this\n")
-            for name in (".env", "dev/.env.local", "server.key", "id_ed25519", "private.pem")
+            for name in (".env", "dev/.env.local", "server.key", "id_ed25519", "private.pem",
+                         "AuthKey_ABC123.p8", "signing.pk8")
         }
         self.write("safe.py", "# TODO: visible\n")
         original_io = io.open
@@ -206,6 +208,12 @@ class CollectTests(unittest.TestCase):
         self.assertEqual(comment["source"], {"file": name, "line": 1})
         self.assertEqual(comment["text"], "Document task-handlers")
 
+    def test_block_tasks_stop_before_the_following_code(self):
+        self.write("app.js", '/* TODO: simplify */ const after = 123;\n')
+        self.write("index.html", '<!-- FIXME: heading --> <div>private</div>\n')
+        notes = [f["text"] for f in self.collect()["facts"] if f["type"] in {"todo", "fixme"}]
+        self.assertEqual(notes, ["simplify", "heading"])
+
     def test_recent_files_first_and_fifteen_commit_limit(self):
         self.write("a.py", "# TODO: older\n")
         self.write("b.py", "pass\n")
@@ -223,6 +231,34 @@ class CollectTests(unittest.TestCase):
                          [{"commit": self.git("rev-parse", "HEAD")}])
         self.assertEqual([f["text"] for f in facts if f["type"] in {"todo", "fixme"}],
                          ["working tree", "untracked", "recent", "older"])
+
+    def test_file_and_note_limits_are_independent_and_stop_mid_file(self):
+        self.write("z.py", "# FIXME: staged\n")
+        self.git("add", "z.py")
+        for i in range(19):
+            self.write(f"a{i:02}.py", "pass\n")
+        exact = self.collect()
+        self.assertNotIn("files_omitted", exact)
+        self.assertNotIn("note_scan_stopped", exact)
+
+        self.write("b.py", "".join(f"# TODO: note {i}\n" for i in range(30)))
+        self.write("c.py", "# FIXME: never scanned\n")
+
+        def guarded(path):
+            self.assertNotEqual(path.name, "c.py")
+            for note in comments(path):
+                self.assertLess(note[1], 20, "read beyond the twentieth combined note")
+                yield note
+
+        with patch("scripts.collect.comments", guarded):
+            data = self.collect()
+        files = [f["text"] for f in data["facts"] if f["type"] in {"uncommitted", "untracked"}]
+        notes = [f["text"] for f in data["facts"] if f["type"] in {"todo", "fixme"}]
+        self.assertEqual(files, ["z.py"] + [f"a{i:02}.py" for i in range(19)])
+        self.assertEqual(notes, ["staged"] + [f"note {i}" for i in range(19)])
+        self.assertEqual(data["files_omitted"], 2)
+        self.assertTrue(data["note_scan_stopped"])
+        check(template(data), data)
 
     def test_user_files_and_index_unchanged_across_repeated_cli_runs(self):
         self.write("src/one.py", "pass\n")

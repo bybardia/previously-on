@@ -1,0 +1,6 @@
+{
+  "name": "previously-on",
+  "version": "1.0.0",
+  "description": "Play a short, cited recap of the current Git repository.",
+  "license": "MIT"
+}

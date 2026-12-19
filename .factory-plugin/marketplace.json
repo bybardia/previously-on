@@ -1,0 +1,10 @@
+{
+  "name": "previously-on",
+  "plugins": [
+    {
+      "name": "previously-on",
+      "source": "./",
+      "description": "Run /previously for an offline repo recap. On startup or resume, share masked Git facts with Droid after three days without a commit."
+    }
+  ]
+}
