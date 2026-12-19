@@ -16,14 +16,16 @@ You need Droid CLI, Git and Python 3.10+. On Windows, install Git for Windows wi
 
 **Before installing:** the plugin can send repo facts to your chosen model automatically. See [Privacy](#privacy).
 
-[GitHub install](https://docs.factory.com/harness/plugins.md) (untested until the repo is public):
+[Install from GitHub](https://docs.factory.com/harness/plugins.md):
 
 ```sh
 droid plugin marketplace add bybardia/previously-on
 droid plugin install previously-on@previously-on --scope user
 ```
 
-Tested locally in Droid CLI 1.38.0 on Windows. The desktop app didn't show the startup message.
+Tested from GitHub at [7a72c3e](https://github.com/bybardia/previously-on/commit/7a72c3e) on Windows with Droid CLI 1.38.0. The startup message appeared, and `/previously` wrote, checked and played an episode in the browser.
+
+The desktop app didn't show the startup message.
 
 ## Use
 

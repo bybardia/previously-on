@@ -297,7 +297,7 @@ Rewrote `README.md` for first-time visitors, moved technical detail into
 `docs/DETAILS.md` and included a copyable, cited Pocket List story. Checked
 the GitHub shorthand and user-scope installation syntax against
 [Factory's plugin guide](https://docs.factory.com/harness/plugins.md) and the
-local marketplace manifest. Installation from GitHub is untested until public.
+local marketplace manifest.
 
 Cloned the local repository with `--no-local` into an empty temporary location
 on Windows. Ran the new README instructions against the clean checkout's
@@ -341,3 +341,12 @@ Model: GPT-6.3 Astra
 
 The user approved Phase 6 and reported that all 38 tests passed on Linux
 with Python 3.10.12 in an independent run outside Droid.
+
+### Phase 6 GitHub installation check · 2026-12-19
+
+Model recording the report: GPT-6.3 Astra
+
+The user installed the plugin from GitHub at
+[7a72c3e](https://github.com/bybardia/previously-on/commit/7a72c3e) on Windows
+with Droid CLI 1.38.0. The startup message appeared, and `/previously` wrote,
+checked and played an episode in the browser. No failures were reported.
