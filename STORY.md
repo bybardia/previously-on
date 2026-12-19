@@ -7,11 +7,31 @@ Write UTF-8 JSON to `story.json` beside the facts, never in the working tree.
 
 ## Voice
 
-Be a serious TV narrator treating ordinary commits as high drama. Prefer an
-active, visual verb to a feature description. Let the contrast do the work,
-whatever the repository. No jokes, puns, invented danger, or judgments about
-people. Read the lines aloud in order: the last question should lead directly
-to the next action.
+Be a serious TV narrator treating ordinary commits as high drama. Let the
+contrast do the work. No jokes, puns, invented danger, or judgments about
+people.
+
+Give every story line a subject that acts or suffers. Who did something?
+What changed for the thing on the receiving end? Pick a concrete verb. Avoid
+“remain”, “calls for”, “have passed” and status-report wording. If the file
+list is complete, prefer a count to a roll call. Cite every file you count.
+
+The cliffhanger asks what's at stake, not which step comes first. Find the
+thing that matters in the evidence. The next card gives the viewer one
+action to take about it, not the answer to the question.
+
+These pairs show style only. **Do not copy them** or borrow their facts.
+
+| Flat | Better |
+| --- | --- |
+| Then even an empty list had a message. | Even an empty list had something to say. |
+| Changes in storage.py and todo.py remain uncommitted. | Two files were left waiting, uncommitted. |
+| Before saving a session, which check comes first? | But whose account is behind the session? |
+
+Before saving, read the whole episode once as a trailer voice-over. Rewrite
+any line that sounds like a changelog. Listen for repeated phrases that
+give away the next beat. Check the new wording against its citations again.
+If a flourish needs an extra fact, cut the flourish.
 
 ## Format
 
@@ -25,8 +45,8 @@ embedded line breaks, or commentary outside the JSON.
 | `title` | 1 | `Previously on <repo>` citing `r1`. Collapse whitespace; if the name exceeds seven words, keep seven and append `…`. |
 | `happened` | 2–3 | Tell recent commits oldest first. When `days_since_last_commit` is 3 or more, reserve the last line for the `gap` fact and cite it there. A shorter gap can supply a second line. Without commits, cite `h1` for the empty history and the first commit still ahead. |
 | `unfinished` | 1–2 | Use changed or untracked files and TODO/FIXME notes. If none were collected, cite `w1` and say just that. |
-| `cliffhanger` | 1 | Ask one question about the most consequential open item. With `w1`, ask what comes next. |
-| `next` | 1 | Start with `Next: ` and propose one concrete action tied to that item. With `w1`, suggest choosing the next task. |
+| `cliffhanger` | 1 | Ask one question about the stakes of the most consequential open item. With `w1`, ask what comes next without inventing a problem. |
+| `next` | 1 | Start with `Next: ` and propose one concrete action tied to that item. The implied subject is the viewer. With `w1`, suggest choosing the next task. |
 
 ## Evidence
 

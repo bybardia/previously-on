@@ -263,3 +263,81 @@ The manifest command exited 0 with empty stderr on both systems:
 
 Tests also covered the 11,999/12,000 boundary, trimming priorities and a
 mid-file scan cutoff. No test failures. No macOS or live installation test.
+
+### Phase 5 live check · 2026-12-19
+
+Model recording the report: GPT-6.3 Astra
+
+The user installed the plugin in Droid CLI 1.38.0 on Windows. In a real
+session the startup message appeared and `/previously` played an episode.
+The startup message did not appear in the desktop app. Desktop playback
+was not confirmed.
+
+## 2026-12-19 · Phase 6, part 1: writing
+
+Model: GPT-6.3 Astra
+
+Revised `STORY.md` to give each line a subject, favor counts over filename
+lists when supported, and separate the stakes from the next action. Added
+three style-only comparisons and a trailer read-through. Kept the evidence,
+partial-list and retry rules.
+
+Collected fresh facts from two temporary repos, `rain-watch` (weather alerts)
+and `second-helpings` (pie recipes). Wrote the stories from the guide and
+their respective facts, then checked each line against its citations.
+The first weather draft repeated “silent” just before the question. Rewrote
+the lead-in and added a read-through check for repetition. Both final drafts
+printed `Story OK` on Windows. No checker failures.
+
+## 2026-12-19 · Phase 6, part 2: release preparation
+
+Model: GPT-6.3 Astra
+
+Rewrote `README.md` for first-time visitors, moved technical detail into
+`docs/DETAILS.md` and included a copyable, cited Pocket List story. Checked
+the GitHub shorthand and user-scope installation syntax against
+[Factory's plugin guide](https://docs.factory.com/harness/plugins.md) and the
+local marketplace manifest. Installation from GitHub is untested until public.
+
+Cloned the local repository with `--no-local` into an empty temporary location
+on Windows. Ran the new README instructions against the clean checkout's
+unchanged scripts, not an installed plugin. `make_demo.py` created the
+`pocket-list` sibling. `collect.py` produced eight subjects, a five-day gap,
+two modified files and two notes. Copied the sample JSON from the new guide.
+`check.py` printed `Story OK`; `play.py --no-open` printed the HTML path.
+Opened that file in the browser. No manual steps failed. The clone stayed
+clean. Local documentation links and anchors passed validation.
+
+Recorded the eight cards using the supplied Phase 4 wording. The desktop
+pane reported a 0 × 0 viewport, so used headed Edge 159 offline. The first
+capture check counted invisible trailing letter spacing as overflow. Checked
+the gap image, measured the rendered rows instead and captured again. No
+player changes. All 440 samples fit, with no page errors. Encoded `docs/demo.gif`
+at 20 fps with FFmpeg. `ffprobe` reported 960 × 540, 22.00 seconds including
+the final hold, 2,642,615 bytes. Inspected nine frames decoded from the GIF,
+covering all eight cards and a single-word cliffhanger beat.
+
+`python -B -m unittest discover -s tests -v` (`python3` on Ubuntu):
+
+- Windows Python 3.12.10: 37 passed, one POSIX-only skip, 40.723s.
+- Ubuntu WSL Python 3.14.4: 38/38 passed in 30.920s, including that test.
+
+Privacy review: scanned 25 tracked files, both new docs assets and all 65
+local Git objects (five commits, 21 trees and 39 blobs, including two
+unreachable blobs). Checked paths, commit metadata and messages, historical
+contents, font metadata and GIF frames/extensions. Matches included synthetic
+masking tests, ignore patterns, font data, public GitHub noreply identities
+and reserved example addresses. No apparent real credentials, personal
+paths, private email addresses or other private data found. This was a
+heuristic review, not a guarantee.
+
+No macOS check or new live plugin installation. The desktop startup message
+is still unconfirmed beyond the user's negative result. No project commit,
+push or GitHub repository creation.
+
+### Phase 6 approval · 2026-12-19
+
+Model: GPT-6.3 Astra
+
+The user approved Phase 6 and reported that all 38 tests passed on Linux
+with Python 3.10.12 in an independent run outside Droid.
