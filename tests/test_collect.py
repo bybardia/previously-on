@@ -1,0 +1,268 @@
+from datetime import date, datetime, time, timedelta
+import io
+import json
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from scripts.collect import Repository, mask
+
+
+PROJECT = Path(__file__).resolve().parents[1]
+SCRIPT = PROJECT / "scripts" / "collect.py"
+
+
+class CollectTests(unittest.TestCase):
+    # These are fields in the fixture history, not process environment overrides.
+    GIT_AUTHOR_NAME = GIT_COMMITTER_NAME = "Test"
+    GIT_AUTHOR_EMAIL = GIT_COMMITTER_EMAIL = "test@example.invalid"
+
+    def setUp(self):
+        git_dir = subprocess.check_output(
+            ["git", "rev-parse", "--git-dir"], cwd=PROJECT, text=True,
+        ).strip()
+        scratch = PROJECT / git_dir / "previously-on" / "tmp"
+        scratch.mkdir(parents=True, exist_ok=True)
+        temp = tempfile.TemporaryDirectory(dir=scratch)
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name) / "tiny tasks"
+        self.repo.mkdir()
+        self.git("init", "-b", "main")
+        self.output = self.repo / ".git" / "previously-on" / "facts.json"
+
+    def git(self, *args, data=None):
+        return subprocess.run(
+            ["git", *args], cwd=self.repo, check=True, capture_output=True,
+            input=data,
+        ).stdout.decode("utf-8").strip()
+
+    def write(self, name, content):
+        path = self.repo / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8", newline="\n")
+        return path
+
+    def commit(self, subject="Add tasks", days=0, body=""):
+        self.git("add", "-A")
+        tree = self.git("write-tree")
+        parent = self.git("rev-list", "-1", "--all")
+        stamp = datetime.combine(date.today() - timedelta(days=days), time(12))
+        when = f"{int(stamp.timestamp())} +0000"
+        message = f"{subject}\n\n{body}\n"
+        history = (
+            "commit refs/heads/main\n"
+            f"author {self.GIT_AUTHOR_NAME} <{self.GIT_AUTHOR_EMAIL}> {when}\n"
+            f"committer {self.GIT_COMMITTER_NAME} <{self.GIT_COMMITTER_EMAIL}> {when}\n"
+            f"data {len(message.encode('utf-8'))}\n{message}\n"
+            + (f"from {parent}\n" if parent else "")
+            + f'M 040000 {tree} ""\n\ndone\n'
+        )
+        self.git("fast-import", "--quiet", data=history.encode("utf-8"))
+
+    def collect(self):
+        path = Repository(self.repo).write()
+        self.assertEqual(path, self.output)
+        data = json.loads(path.read_text(encoding="utf-8"))
+        facts = data["facts"]
+        self.assertEqual(len({f["id"] for f in facts}), len(facts))
+        for fact in facts:
+            self.assertEqual(set(fact), {"id", "type", "text", "source"})
+        return data
+
+    def test_empty_repo(self):
+        self.assertEqual(self.collect(), {
+            "repo": "tiny tasks", "branch": "main", "days_since_last_commit": None,
+            "facts": [],
+        })
+
+    def test_no_commits_with_staged_and_untracked_files(self):
+        self.write("tasks.py", "# TODO: Add storage\n")
+        self.git("add", "tasks.py")
+        self.write("notes.txt", "FIXME: explain usage\n")
+        data = self.collect()
+        self.assertIsNone(data["days_since_last_commit"])
+        self.assertEqual([(f["type"], f["text"]) for f in data["facts"]], [
+            ("uncommitted", "tasks.py"), ("untracked", "notes.txt"),
+            ("todo", "Add storage"), ("fixme", "explain usage"),
+        ])
+
+    def test_clean_repo_and_commit_age(self):
+        self.write("tasks.py", "print('not collected')\n")
+        self.commit("Create the task list", days=5, body="Do not collect this body")
+        self.assertEqual(self.git("log", "-1", "--format=%an <%ae>|%cn <%ce>"),
+                         "Test <test@example.invalid>|Test <test@example.invalid>")
+        data = self.collect()
+        self.assertEqual(data["days_since_last_commit"], 5)
+        self.assertEqual(data["facts"], [{
+            "id": "c1", "type": "commit", "text": "Create the task list",
+            "source": {"commit": self.git("rev-parse", "HEAD")},
+        }, {
+            "id": "g1", "type": "gap", "text": "5 days since the last commit",
+            "source": {"commit": self.git("rev-parse", "HEAD")},
+        }])
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_spaces_and_unicode_in_file_names(self):
+        self.write("café notes/mañana.py", "pass\n")
+        self.commit()
+        self.write("café notes/mañana.py", "pass\n# TODO: 修正する\n")
+        self.write("new files/東京 plan.js", "run(); // FIXME: Décrire\n")
+        facts = self.collect()["facts"]
+        self.assertEqual([f["text"] for f in facts[1:-1]], [
+            "café notes/mañana.py", "new files/東京 plan.js", "修正する", "Décrire",
+        ])
+        self.assertEqual(facts[3]["source"], {"file": "café notes/mañana.py", "line": 2})
+        self.assertEqual(facts[4]["source"], {"file": "new files/東京 plan.js", "line": 1})
+
+    def test_preserve_ordinary_security_terms_and_test_names(self):
+        for text in (
+            "Fix token refresh", "Reset password flow", "Add bearer support",
+            "Rotate api key handling", "update test_login_fails_when_session_has_expired",
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(mask(text), text)
+
+    def test_mask_assignments_bearer_credentials_prefixes_and_random_tokens(self):
+        for secret in (
+            "password=hunter2", "API_KEY: abc123", "Authorization: Bearer <token>",
+            "Authorization: Bearer test.value.123", "Bearer xY5F7c8A1tKr3Qv9",
+            "sk-test-12345678", "ghp_1234567890", "github_pat_demo123",
+            "AKIAEXAMPLE000000000", "glpat-example123", "xoxb-demo1234",
+            "Tj8vQm26E9az7LgR53C4tUB0xwAHWk9u", "f7c891a22b6ab0944f15dd30bc341548",
+        ):
+            with self.subTest(prefix=secret[:4]):
+                self.assertEqual(mask(f"Remove {secret} now"), "Remove [REDACTED] now")
+
+    def test_fake_api_key_is_masked_in_commit_and_comments(self):
+        fake = "sk-test-1234567890abcdef"
+        self.write("app.py", f"# TODO: rotate {fake}\n# FIXME: API_KEY=demo1234\n")
+        self.commit(f"Remove {fake} from settings")
+        data = self.collect()
+        self.assertNotIn(fake, json.dumps(data))
+        self.assertNotIn("demo1234", json.dumps(data))
+        self.assertEqual(data["facts"][0]["text"], "Remove [REDACTED] from settings")
+        self.assertEqual(data["facts"][1]["text"], "rotate [REDACTED]")
+
+    def test_env_and_key_files_are_never_opened(self):
+        self.write(".env", "# TODO: tracked secret\n")
+        self.commit()
+        protected = {
+            self.write(name, "# TODO: never read this\n")
+            for name in (".env", "dev/.env.local", "server.key", "id_ed25519", "private.pem")
+        }
+        self.write("safe.py", "# TODO: visible\n")
+        original_io = io.open
+        original_path = Path.open
+        opened = []
+
+        def guarded_open(file, *args, **kwargs):
+            if not isinstance(file, int):
+                path = Path(file)
+                opened.append(path)
+                self.assertNotIn(path, protected)
+            return original_io(file, *args, **kwargs)
+
+        # Python 3.10 can bypass io.open when pathlib opens a file.
+        def guarded_path_open(path, *args, **kwargs):
+            opened.append(path)
+            self.assertNotIn(path, protected)
+            return original_path(path, *args, **kwargs)
+
+        with patch.object(Path, "open", guarded_path_open), patch("io.open", guarded_open):
+            facts = self.collect()["facts"]
+        self.assertIn(self.repo / "safe.py", opened)
+        self.assertEqual([f["text"] for f in facts if f["type"] != "gap"],
+                         ["Add tasks", "safe.py", "visible"])
+
+    def test_ignored_files_binary_data_and_non_comment_text(self):
+        self.write(".gitignore", "ignored/\n*.log\n")
+        self.write("ignored/config.py", "# TODO: invisible\n")
+        self.write("debug.log", "FIXME: invisible\n")
+        self.write("image.bin", "\0\n# TODO: invisible\n")
+        self.write("safe.py", 'todo = []\nprint("# TODO: sample string")\n'
+                   'print("TODO: not a comment")  # FIXME: real comment\n')
+        facts = self.collect()["facts"]
+        self.assertEqual([f["text"] for f in facts], [
+            ".gitignore", "image.bin", "safe.py", "real comment",
+        ])
+
+    def test_nested_paths_and_task_names_survive_redaction(self):
+        name = "documentation/architecture/decisions/overview.md"
+        self.write(name, "<!-- TODO: Document task-handlers -->\n")
+        file, comment = self.collect()["facts"]
+        self.assertEqual(file["text"], name)
+        self.assertEqual(comment["source"], {"file": name, "line": 1})
+        self.assertEqual(comment["text"], "Document task-handlers")
+
+    def test_recent_files_first_and_fifteen_commit_limit(self):
+        self.write("a.py", "# TODO: older\n")
+        self.write("b.py", "pass\n")
+        self.commit("Oldest")
+        for n in range(14):
+            self.commit(f"Milestone {n}")
+        self.write("z.py", "# TODO: recent\n")
+        self.commit("Newest")
+        self.write("b.py", "# FIXME: working tree\n")
+        self.write("x.py", "# TODO: untracked\n")
+        facts = self.collect()["facts"]
+        self.assertEqual([f["text"] for f in facts if f["type"] == "commit"],
+                         ["Newest"] + [f"Milestone {n}" for n in reversed(range(14))])
+        self.assertEqual([f["source"] for f in facts if f["type"] == "gap"],
+                         [{"commit": self.git("rev-parse", "HEAD")}])
+        self.assertEqual([f["text"] for f in facts if f["type"] in {"todo", "fixme"}],
+                         ["working tree", "untracked", "recent", "older"])
+
+    def test_user_files_and_index_unchanged_across_repeated_cli_runs(self):
+        self.write("src/one.py", "pass\n")
+        self.write("two.py", "pass\n")
+        self.write(".gitignore", "*.log\n")
+        self.commit()
+        self.write("src/one.py", "# TODO: staged\n")
+        self.git("add", "src/one.py")
+        self.write("src/one.py", "# TODO: unstaged\n")
+        (self.repo / "two.py").unlink()
+        self.write("note.txt", "unchanged\n")
+        self.write("debug.log", "ignored\n")
+
+        def snapshot():
+            return {
+                path.relative_to(self.repo): (path.read_bytes(), path.stat().st_mtime_ns)
+                for path in self.repo.rglob("*") if path.is_file()
+                and self.output.parent not in path.parents
+            }
+
+        before = snapshot()
+        for _ in range(2):
+            subprocess.run([sys.executable, "-B", str(SCRIPT)], check=True,
+                           cwd=self.repo / "src", capture_output=True)
+            self.assertEqual(snapshot(), before)
+            facts = json.loads(self.output.read_text(encoding="utf-8"))["facts"]
+            self.assertEqual([f["text"] for f in facts[1:-1]],
+                             ["src/one.py", "two.py", "note.txt", "unstaged"])
+
+    def test_detached_head_and_configured_filter(self):
+        self.write("tasks.txt", "before\n")
+        self.commit()
+        self.git("switch", "--detach")
+        self.write(".gitattributes", "*.txt filter=probe\n")
+        self.write("tasks.txt", "after!\n")
+        run = subprocess.run
+
+        def with_filter(command, **kwargs):
+            if kwargs.get("cwd") == self.repo and command[0] == "git":
+                command = ["git", "-c", "filter.probe.clean=echo invoked > filter-ran; cat",
+                           *command[1:]]
+            return run(command, **kwargs)
+
+        with patch("subprocess.run", with_filter):
+            data = self.collect()
+        self.assertFalse((self.repo / "filter-ran").exists())
+        self.assertEqual(data["branch"], "HEAD")
+        self.assertIn("tasks.txt", [f["text"] for f in data["facts"]])
+
+
+if __name__ == "__main__":
+    unittest.main()

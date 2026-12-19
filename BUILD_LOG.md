@@ -21,3 +21,52 @@ macOS and Linux were not tested.
 After approval: added LF rules for both repositories and generated the sibling
 `previously-on-demo`. Git showed LF in the index and working tree for all five
 demo files, eight commits and two modified files. The conversion warnings stopped.
+
+## 2026-12-19 · Phase 2: collect
+
+Model: GPT-6.3 Astra
+
+Committed approved Phase 1 locally as 9247a17. Built `scripts/collect.py`,
+`tests/test_collect.py` and collector documentation in `README.md`. The collector
+writes repo metadata, up to 15 commit subjects, changed and untracked filenames,
+and prioritized TODO/FIXME comments to the Git directory's `previously-on/facts.json`.
+
+Checks on Windows with Python 3.12.10 and Git 2.56.1:
+
+- `python -B -m unittest discover -s tests -v`: 11 tests passed in 15.562s.
+  Two CLI runs preserved file contents and modification times, including the Git index.
+- `python scripts/collect.py ../previously-on-demo`: main, five days since the
+  last commit, eight commits, two modified files and two TODOs. The demo's Git
+  status still showed only `storage.py` and `todo.py` modified.
+
+What failed: manual checks found false positives for a variable named `todo`,
+a quoted comment and an ordinary long path. Fixed these and added regression
+coverage. Secret masking and comment detection remain heuristic. macOS and
+Linux were not tested.
+
+### Phase 2 review · 2026-12-19
+
+Model: GPT-6.3 Astra
+
+Preserved ordinary security terminology and test names while masking credentials.
+Added a `gap` fact sourced to the latest commit and guarded `Path.open` directly
+as well as `io.open` for Python 3.10 compatibility.
+
+External check (outside Droid): the user reported 13/13 passing on Linux with
+Python 3.10.12 and a fake identity supplied through environment variables before
+the fixture change. Droid's initial Ubuntu run failed in seven fixture setups
+because Git had no identity. Test history now imports synthetic authors and
+committers without changing the machine's Git configuration.
+
+The fixture helper supplies `Test <test@example.invalid>` for both fields via
+`git fast-import`, not environment overrides. The filter test now uses a
+command-scoped filter instead of writing a config file. Removed the README
+requirement for a configured identity.
+
+Reran `python -B -m unittest discover -s tests -v` (`python3` on Ubuntu):
+
+- Windows, Python 3.12.10: 13/13 passed in 16.817s.
+- Ubuntu (WSL), Python 3.14.4: 13/13 passed in 14.481s.
+
+Both runs checked the author and committer stored in the fixture. No failures
+on rerun. macOS was not tested.
