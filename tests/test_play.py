@@ -59,10 +59,10 @@ class PlayTests(unittest.TestCase):
     def test_long_word_and_non_english_text_survive_intact(self):
         word = "W" * 512
         self.story["happened"][0]["text"] = word
-        self.story["unfinished"][0]["text"] = "東京の予定を確認する。 Привіт café مرحبا"
+        self.story["unfinished"][0]["text"] = "東京の予定を確認する。 Привіт café नमस्ते"
         page = Page(render(self.story, self.data))
         self.assertIn(word, page.text)
-        self.assertIn("東京の予定を確認する。 Привіт café مرحبا", page.text)
+        self.assertIn("東京の予定を確認する。 Привіт café नमस्ते", page.text)
 
     def test_offline_font_gap_and_sources_come_from_facts(self):
         self.story["happened"][1]["text"] = "Time passed."
